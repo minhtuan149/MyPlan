@@ -4,6 +4,7 @@ import { query } from '@/lib/db';
 export async function GET() {
   try {
     // Reset old tables
+    await query('DROP TABLE IF EXISTS notes CASCADE;');
     await query('DROP TABLE IF EXISTS tasks CASCADE;');
     await query('DROP TABLE IF EXISTS statuses CASCADE;');
     await query('DROP TABLE IF EXISTS users CASCADE;');
@@ -43,16 +44,29 @@ export async function GET() {
       );
     `);
 
+    // 4. Create notes table
+    await query(`
+      CREATE TABLE IF NOT EXISTS notes (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        title VARCHAR(255) NOT NULL,
+        content TEXT NOT NULL,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
     return NextResponse.json({
       success: true,
-      message: 'Database initialized successfully. Tables users, statuses, and tasks created.',
+      message: 'Database initialized successfully. Tables users, statuses, tasks, and notes created.',
     });
-  } catch (error: any) {
-    console.error('Database initialization error:', error);
+  } catch (error: unknown) {
+    const err = error as Error;
+    console.error('Database initialization error:', err);
     return NextResponse.json(
       {
         success: false,
-        error: error.message || 'Internal Server Error',
+        error: err.message || 'Internal Server Error',
       },
       { status: 500 }
     );

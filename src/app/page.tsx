@@ -15,7 +15,17 @@ import {
   AlertTriangle,
   FolderKanban,
   CheckCircle,
-  Filter
+  Filter,
+  FileText,
+  Bold,
+  Italic,
+  Underline,
+  List,
+  ListOrdered,
+  Quote,
+  Palette,
+  Save,
+  Search
 } from 'lucide-react';
 import styles from './dashboard.module.css';
 
@@ -38,12 +48,28 @@ interface Task {
   created_at: string;
 }
 
+interface Note {
+  id: number;
+  title: string;
+  content: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export default function Dashboard() {
   const router = useRouter();
   const [user, setUser] = useState<{ id: number; email: string } | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [statuses, setStatuses] = useState<Status[]>([]);
-  const [activeTab, setActiveTab] = useState<'tasks' | 'statuses'>('tasks');
+  const [activeTab, setActiveTab] = useState<'tasks' | 'all_tasks' | 'notes' | 'statuses'>('tasks');
+
+  // Notes States
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [notesSearch, setNotesSearch] = useState('');
+  const [isNoteModalOpen, setIsNoteModalOpen] = useState(false);
+  const [editingNote, setEditingNote] = useState<Note | null>(null);
+  const [noteContent, setNoteContent] = useState('');
+  const editorRef = React.useRef<HTMLDivElement>(null);
   
   // Loading and Error States
   const [loading, setLoading] = useState(true);
@@ -75,32 +101,6 @@ export default function Dashboard() {
   const [editStatusLevel, setEditStatusLevel] = useState<'critical' | 'high' | 'normal' | 'low'>('normal');
   const [editStatusError, setEditStatusError] = useState('');
 
-  // Fetch initial data
-  useEffect(() => {
-    const initDashboard = async () => {
-      try {
-        // 1. Fetch user authentication info
-        const meRes = await fetch('/api/auth/me');
-        if (!meRes.ok) {
-          router.push('/login');
-          return;
-        }
-        const meData = await meRes.json();
-        setUser(meData.user);
-
-        // 2. Fetch Tasks and Statuses
-        await Promise.all([fetchTasks(), fetchStatuses()]);
-      } catch (err) {
-        console.error(err);
-        setError('Failed to load dashboard data.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    initDashboard();
-  }, [router]);
-
   const fetchTasks = async () => {
     const res = await fetch('/api/tasks');
     const data = await res.json();
@@ -114,6 +114,136 @@ export default function Dashboard() {
     const data = await res.json();
     if (data.success) {
       setStatuses(data.statuses);
+    }
+  };
+
+  const fetchNotes = async () => {
+    const res = await fetch('/api/notes');
+    const data = await res.json();
+    if (data.success) {
+      setNotes(data.notes);
+    }
+  };
+
+  // Fetch initial data
+  useEffect(() => {
+    const initDashboard = async () => {
+      try {
+        // 1. Fetch user authentication info
+        const meRes = await fetch('/api/auth/me');
+        if (!meRes.ok) {
+          router.push('/login');
+          return;
+        }
+        const meData = await meRes.json();
+        setUser(meData.user);
+
+        // 2. Fetch Tasks, Statuses, and Notes
+        await Promise.all([fetchTasks(), fetchStatuses(), fetchNotes()]);
+      } catch (err) {
+        console.error(err);
+        setError('Failed to load dashboard data.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    initDashboard();
+  }, [router]);
+
+  // Sync contentEditable innerHTML with selected note selection
+  useEffect(() => {
+    if (isNoteModalOpen) {
+      const timer = setTimeout(() => {
+        if (editorRef.current) {
+          editorRef.current.innerHTML = noteContent || '';
+        }
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isNoteModalOpen, editingNote?.id]);
+
+  const openAddNoteModal = () => {
+    setEditingNote(null);
+    setNoteContent('');
+    setIsNoteModalOpen(true);
+  };
+
+  const openEditNoteModal = (note: Note) => {
+    setEditingNote(note);
+    setNoteContent(note.content);
+    setIsNoteModalOpen(true);
+  };
+
+  // --- NOTE CRUD HANDLERS ---
+  const handleSaveNote = async () => {
+    const currentContent = editorRef.current ? editorRef.current.innerHTML : noteContent;
+
+    setSubmitting(true);
+    try {
+      if (editingNote) {
+        // Update existing note
+        const res = await fetch('/api/notes', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: editingNote.id,
+            content: currentContent
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Failed to save note.');
+        }
+        await fetchNotes();
+        setIsNoteModalOpen(false);
+      } else {
+        // Create new note
+        const res = await fetch('/api/notes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            content: currentContent
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Failed to create note.');
+        }
+        await fetchNotes();
+        setIsNoteModalOpen(false);
+      }
+    } catch (err: any) {
+      alert(err.message || 'Error saving note.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteNote = async (id: number) => {
+    if (!confirm('Are you sure you want to delete this note?')) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/notes?id=${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) {
+        await fetchNotes();
+      } else {
+        alert(data.error || 'Failed to delete note.');
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Error deleting note.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleFormat = (command: string, value: string = '') => {
+    document.execCommand(command, false, value);
+    if (editorRef.current) {
+      setNoteContent(editorRef.current.innerHTML);
     }
   };
 
@@ -356,6 +486,7 @@ export default function Dashboard() {
 
   // Filter Tasks
   const filteredTasks = tasks.filter(task => {
+    if (activeTab === 'tasks' && task.status_level === 'low') return false;
     if (statusFilter === 'all') return true;
     if (statusFilter === 'unassigned') return task.status_id === null;
     return task.status_id?.toString() === statusFilter;
@@ -395,14 +526,28 @@ export default function Dashboard() {
         {/* Navigation Sidebar */}
         <aside className={`${styles.sidebar} glass-panel`}>
           <button 
-            onClick={() => setActiveTab('tasks')}
+            onClick={() => { setActiveTab('tasks'); setStatusFilter('all'); }}
             className={`${styles.navItem} ${activeTab === 'tasks' ? styles.navItemActive : ''}`}
           >
             <ListTodo size={18} />
             <span>Tasks</span>
           </button>
           <button 
-            onClick={() => setActiveTab('statuses')}
+            onClick={() => { setActiveTab('all_tasks'); setStatusFilter('all'); }}
+            className={`${styles.navItem} ${activeTab === 'all_tasks' ? styles.navItemActive : ''}`}
+          >
+            <FolderKanban size={18} />
+            <span>All Tasks</span>
+          </button>
+          <button 
+            onClick={() => { setActiveTab('notes'); setStatusFilter('all'); }}
+            className={`${styles.navItem} ${activeTab === 'notes' ? styles.navItemActive : ''}`}
+          >
+            <FileText size={18} />
+            <span>Notes</span>
+          </button>
+          <button 
+            onClick={() => { setActiveTab('statuses'); setStatusFilter('all'); }}
             className={`${styles.navItem} ${activeTab === 'statuses' ? styles.navItemActive : ''}`}
           >
             <Settings size={18} />
@@ -420,10 +565,10 @@ export default function Dashboard() {
           )}
 
           {/* TAB 1: TASKS LIST */}
-          {activeTab === 'tasks' && (
+          {(activeTab === 'tasks' || activeTab === 'all_tasks') && (
             <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
               <div className={styles.sectionHeader}>
-                <h2 className={styles.title}>Your Tasks</h2>
+                <h2 className={styles.title}>{activeTab === 'tasks' ? 'Your Tasks' : 'All Tasks'}</h2>
                 <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
                   {/* Status Filter */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '8px', padding: '2px 8px 2px 12px' }}>
@@ -435,9 +580,12 @@ export default function Dashboard() {
                     >
                       <option value="all">All Statuses</option>
                       <option value="unassigned">No Status</option>
-                      {statuses.map(st => (
-                        <option key={st.id} value={st.id}>{st.name}</option>
-                      ))}
+                      {statuses
+                        .filter(st => activeTab !== 'tasks' || st.level !== 'low')
+                        .map(st => (
+                          <option key={st.id} value={st.id}>{st.name}</option>
+                        ))
+                      }
                     </select>
                   </div>
 
@@ -455,6 +603,7 @@ export default function Dashboard() {
                       <tr>
                         <th>Task Name</th>
                         <th>Status</th>
+                        <th>Notes</th>
                         <th>Deadline</th>
                         <th style={{ textAlign: 'right' }}>Actions</th>
                       </tr>
@@ -464,12 +613,9 @@ export default function Dashboard() {
                         <tr key={task.id}>
                           <td>
                             <div className={styles.taskTitle}>{task.title}</div>
-                            <div className={styles.taskDesc} title={task.description || ''}>
-                              {task.description || 'No description'}
-                            </div>
-                            {task.note && (
-                              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '4px', fontStyle: 'italic' }}>
-                                Note: {task.note}
+                            {task.description && (
+                              <div className={styles.taskDesc} title={task.description}>
+                                {task.description}
                               </div>
                             )}
                           </td>
@@ -477,6 +623,17 @@ export default function Dashboard() {
                             {task.status_id ? (
                               <span className={`badge badge-${task.status_level}`}>
                                 {task.status_name}
+                              </span>
+                            ) : (
+                              <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem', fontStyle: 'italic' }}>
+                                None
+                              </span>
+                            )}
+                          </td>
+                          <td>
+                            {task.note ? (
+                              <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+                                {task.note}
                               </span>
                             ) : (
                               <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem', fontStyle: 'italic' }}>
@@ -642,6 +799,101 @@ export default function Dashboard() {
               </div>
             </div>
           )}
+
+          {/* TAB 3: NOTES */}
+          {activeTab === 'notes' && (
+            <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              <div className={styles.sectionHeader}>
+                <h2 className={styles.title}>Your Notes</h2>
+                <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                  {/* Search Notes */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '8px', padding: '2px 8px 2px 12px' }}>
+                    <Search size={14} style={{ color: 'var(--text-secondary)' }} />
+                    <input
+                      type="text"
+                      placeholder="Search notes..."
+                      value={notesSearch}
+                      onChange={(e) => setNotesSearch(e.target.value)}
+                      style={{ background: 'transparent', border: 'none', padding: '6px 0', fontSize: '0.875rem', width: '180px' }}
+                    />
+                  </div>
+
+                  <button onClick={openAddNoteModal} className={styles.btnPrimary}>
+                    <Plus size={18} /> Add Note
+                  </button>
+                </div>
+              </div>
+
+              {/* Notes Table */}
+              {notes.filter(n => 
+                n.content.toLowerCase().includes(notesSearch.toLowerCase())
+              ).length > 0 ? (
+                <div className={`${styles.tableContainer} glass-panel`}>
+                  <table className={styles.table}>
+                    <thead>
+                      <tr>
+                        <th style={{ width: '90%' }}>Content Preview</th>
+                        <th style={{ width: '10%', textAlign: 'right' }}>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {notes
+                        .filter(n => 
+                          n.content.toLowerCase().includes(notesSearch.toLowerCase())
+                        )
+                        .map((note) => {
+                          return (
+                            <tr key={note.id}>
+                              <td style={{ cursor: 'pointer' }} onClick={() => openEditNoteModal(note)}>
+                                <div 
+                                  className={styles.noteContentArea} 
+                                  dangerouslySetInnerHTML={{ __html: note.content || 'No content' }} 
+                                />
+                              </td>
+                              <td style={{ textAlign: 'right' }}>
+                                <div className={styles.actionsCell} style={{ justifyContent: 'flex-end' }}>
+                                  <button 
+                                    onClick={() => openEditNoteModal(note)} 
+                                    className={styles.iconBtn} 
+                                    title="Edit Note"
+                                  >
+                                    <Edit size={14} />
+                                  </button>
+                                  <button 
+                                    onClick={() => handleDeleteNote(note.id)} 
+                                    className={`${styles.iconBtn} styles.iconBtnDanger`} 
+                                    title="Delete Note"
+                                  >
+                                    <Trash2 size={14} />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className={styles.emptyState}>
+                  <FileText size={48} style={{ color: 'var(--text-muted)' }} />
+                  <div>
+                    <p className={styles.emptyStateTitle}>No notes found</p>
+                    <p style={{ fontSize: '0.875rem' }}>
+                      {notesSearch !== '' 
+                        ? 'No notes match the search query.' 
+                        : 'Create your first note to get started.'}
+                    </p>
+                  </div>
+                  {notesSearch === '' && (
+                    <button onClick={openAddNoteModal} className={styles.btnSecondary}>
+                      Create Note
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </main>
       </div>
 
@@ -794,6 +1046,129 @@ export default function Dashboard() {
                 </button>
                 <button type="submit" className={styles.btnPrimary}>
                   Save Changes
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* NOTE MODAL (ADD / EDIT) */}
+      {isNoteModalOpen && (
+        <div className={styles.modalOverlay}>
+          <div className={`${styles.modalContent} glass-panel`} style={{ maxWidth: '800px', width: '90%' }}>
+            <div className={styles.modalHeader}>
+              <h3 className={styles.modalTitle}>{editingNote ? 'Edit Note' : 'Add New Note'}</h3>
+              <button onClick={() => setIsNoteModalOpen(false)} className={styles.closeBtn}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={(e) => { e.preventDefault(); handleSaveNote(); }} className={styles.form}>
+              <div className={styles.formGroup}>
+                <label className={styles.label}>Content</label>
+                
+                {/* Rich Text Editor Toolbar */}
+                <div className={styles.editorToolbar}>
+                  <button
+                    type="button"
+                    onClick={() => handleFormat('bold')}
+                    className={styles.toolbarBtn}
+                    title="Bold"
+                  >
+                    <Bold size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleFormat('italic')}
+                    className={styles.toolbarBtn}
+                    title="Italic"
+                  >
+                    <Italic size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleFormat('underline')}
+                    className={styles.toolbarBtn}
+                    title="Underline"
+                  >
+                    <Underline size={16} />
+                  </button>
+                  
+                  <div className={styles.toolbarSeparator} />
+                  
+                  <button
+                    type="button"
+                    onClick={() => handleFormat('insertUnorderedList')}
+                    className={styles.toolbarBtn}
+                    title="Bullet List"
+                  >
+                    <List size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleFormat('insertOrderedList')}
+                    className={styles.toolbarBtn}
+                    title="Numbered List"
+                  >
+                    <ListOrdered size={16} />
+                  </button>
+                  
+                  <div className={styles.toolbarSeparator} />
+
+                  <button
+                    type="button"
+                    onClick={() => handleFormat('formatBlock', '<blockquote>')}
+                    className={styles.toolbarBtn}
+                    title="Quote"
+                  >
+                    <Quote size={16} />
+                  </button>
+
+                  <div className={styles.toolbarSeparator} />
+
+                  <select
+                    onChange={(e) => handleFormat('formatBlock', e.target.value)}
+                    className={styles.toolbarSelect}
+                    defaultValue=""
+                  >
+                    <option value="<p>">Normal text</option>
+                    <option value="<h1>">Heading 1</option>
+                    <option value="<h2>">Heading 2</option>
+                  </select>
+
+                  <div className={styles.toolbarSeparator} />
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <Palette size={16} style={{ color: 'var(--text-secondary)' }} />
+                    <input
+                      type="color"
+                      onChange={(e) => handleFormat('foreColor', e.target.value)}
+                      className={styles.toolbarColorInput}
+                      title="Text Color"
+                    />
+                  </div>
+                </div>
+
+                {/* contentEditable editor area */}
+                <div
+                  ref={editorRef}
+                  contentEditable
+                  className={styles.editorArea}
+                  onInput={(e) => {
+                    setNoteContent(e.currentTarget.innerHTML);
+                  }}
+                  data-placeholder="Start writing note..."
+                  style={{ minHeight: '250px', maxHeight: '400px', overflowY: 'auto' }}
+                />
+              </div>
+
+              <div className={styles.modalActions}>
+                <button type="button" onClick={() => setIsNoteModalOpen(false)} className={styles.btnSecondary}>
+                  Cancel
+                </button>
+                <button type="submit" className={styles.btnPrimary}>
+                  {editingNote ? 'Save Changes' : 'Create Note'}
                 </button>
               </div>
             </form>
