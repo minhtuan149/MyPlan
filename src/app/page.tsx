@@ -69,6 +69,8 @@ export default function Dashboard() {
   const [isNoteModalOpen, setIsNoteModalOpen] = useState(false);
   const [editingNote, setEditingNote] = useState<Note | null>(null);
   const [noteContent, setNoteContent] = useState('');
+  const [isNoteViewModalOpen, setIsNoteViewModalOpen] = useState(false);
+  const [viewingNote, setViewingNote] = useState<Note | null>(null);
   const editorRef = React.useRef<HTMLDivElement>(null);
   
   // Loading and Error States
@@ -174,6 +176,11 @@ export default function Dashboard() {
     setEditingNote(note);
     setNoteContent(note.content);
     setIsNoteModalOpen(true);
+  };
+
+  const openViewNoteModal = (note: Note) => {
+    setViewingNote(note);
+    setIsNoteViewModalOpen(true);
   };
 
   // --- NOTE CRUD HANDLERS ---
@@ -844,7 +851,7 @@ export default function Dashboard() {
                         .map((note) => {
                           return (
                             <tr key={note.id}>
-                              <td style={{ cursor: 'pointer' }} onClick={() => openEditNoteModal(note)}>
+                              <td style={{ cursor: 'pointer' }} onClick={() => openViewNoteModal(note)}>
                                 <div 
                                   className={styles.noteContentArea} 
                                   dangerouslySetInnerHTML={{ __html: note.content || 'No content' }} 
@@ -1172,6 +1179,63 @@ export default function Dashboard() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* NOTE VIEW MODAL */}
+      {isNoteViewModalOpen && viewingNote && (
+        <div className={styles.modalOverlay}>
+          <div className={`${styles.modalContent} glass-panel`} style={{ maxWidth: '800px', width: '90%' }}>
+            <div className={styles.modalHeader}>
+              <h3 className={styles.modalTitle}>View Note</h3>
+              <button 
+                onClick={() => setIsNoteViewModalOpen(false)} 
+                className={styles.closeBtn}
+                title="Close View"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className={styles.form} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              <div className={styles.formGroup}>
+                <div 
+                  className={styles.editorArea} 
+                  style={{ 
+                    minHeight: '250px', 
+                    maxHeight: '450px', 
+                    overflowY: 'auto', 
+                    border: '1px solid rgba(255, 255, 255, 0.1)', 
+                    background: 'rgba(255, 255, 255, 0.03)',
+                    padding: '16px',
+                    borderRadius: '8px'
+                  }}
+                  dangerouslySetInnerHTML={{ __html: viewingNote.content || 'No content' }} 
+                />
+              </div>
+
+              <div className={styles.modalActions}>
+                <button 
+                  type="button" 
+                  onClick={() => setIsNoteViewModalOpen(false)} 
+                  className={styles.btnSecondary}
+                >
+                  Close
+                </button>
+                <button 
+                  type="button" 
+                  onClick={() => {
+                    setIsNoteViewModalOpen(false);
+                    openEditNoteModal(viewingNote);
+                  }} 
+                  className={styles.btnPrimary}
+                  style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+                >
+                  <Edit size={16} /> Edit Note
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

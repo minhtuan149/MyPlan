@@ -163,7 +163,7 @@
 .tableContainer {
   overflow-x: auto;
   border-radius: 12px;
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(0, 0, 0, 0.12);
 }
 
 .table {
@@ -180,7 +180,7 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   padding: 16px 24px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.12);
 }
 
 .table tr {
@@ -193,7 +193,7 @@
 
 .table td {
   padding: 18px 24px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.10);
   font-size: 0.95rem;
   vertical-align: middle;
 }
