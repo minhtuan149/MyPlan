@@ -21,6 +21,9 @@ import {
   X,
 } from 'lucide-react';
 import styles from '../dashboard.module.css';
+import { formatDate } from '@/i18n/formatters';
+import { useLocale } from '@/i18n/locale-provider';
+import type { Locale } from '@/i18n/config';
 
 export type StatusLevel = 'critical' | 'high' | 'normal' | 'low';
 export type DashboardTab = 'tasks' | 'all_tasks' | 'notes' | 'statuses';
@@ -54,6 +57,44 @@ export function Brand({ compact = false }: { compact?: boolean }) {
   );
 }
 
+export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
+  const { locale, setLocale, t } = useLocale();
+  const options: Array<{ locale: Locale; flag: string; label: string; code: string }> = [
+    { locale: 'vi', flag: '🇻🇳', label: t('language.vietnamese'), code: 'VI' },
+    { locale: 'en', flag: '🇬🇧', label: t('language.english'), code: 'EN' },
+  ];
+  const selected = options.find((option) => option.locale === locale) || options[1];
+
+  return (
+    <details className={`${styles.languageSwitcher} ${compact ? styles.languageSwitcherCompact : ''}`}>
+      <summary className={styles.languageSummary} aria-label={t('language.switch')} title={t('language.switch')}>
+        <span aria-hidden="true">{selected.flag}</span>
+        <span>{selected.code}</span>
+        <span className={styles.languageChevron} aria-hidden="true">▾</span>
+      </summary>
+      <div className={styles.languageMenu} role="menu">
+        {options.map((option) => (
+          <button
+            key={option.locale}
+            type="button"
+            role="menuitemradio"
+            aria-checked={locale === option.locale}
+            className={locale === option.locale ? styles.languageOptionActive : ''}
+            onClick={(event) => {
+              setLocale(option.locale);
+              event.currentTarget.closest('details')?.removeAttribute('open');
+            }}
+          >
+            <span aria-hidden="true">{option.flag}</span>
+            <span>{option.label}</span>
+            {locale === option.locale && <span aria-hidden="true">✓</span>}
+          </button>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 export function TopNavbar({
   email,
   onLogout,
@@ -65,13 +106,14 @@ export function TopNavbar({
   onOpenMenu: () => void;
   disabled?: boolean;
 }) {
+  const { t } = useLocale();
   const username = email?.split('@')[0] || 'there';
   const initial = username.charAt(0).toUpperCase();
 
   return (
     <header className={styles.header}>
       <div className={styles.headerBrandGroup}>
-        <button className={styles.mobileMenuButton} onClick={onOpenMenu} aria-label="Open navigation">
+        <button className={styles.mobileMenuButton} onClick={onOpenMenu} aria-label={t('navbar.openNavigation')}>
           <Menu size={21} />
         </button>
         <Brand />
@@ -79,14 +121,15 @@ export function TopNavbar({
 
       {email && (
         <div className={styles.userInfo}>
+          <LanguageSwitcher />
           <div className={styles.avatar} aria-hidden="true">{initial}</div>
           <div className={styles.userCopy}>
-            <span className={styles.welcomeLine}>Welcome, <strong>{username}</strong></span>
+            <span className={styles.welcomeLine}>{t('navbar.welcome')} <strong>{username}</strong></span>
             <span className={styles.emailLine}>{email}</span>
           </div>
           <button onClick={onLogout} className={styles.logoutBtn} disabled={disabled}>
             <LogOut size={17} />
-            <span>Logout</span>
+            <span>{t('navbar.logout')}</span>
           </button>
         </div>
       )}
@@ -94,18 +137,18 @@ export function TopNavbar({
   );
 }
 
-const navigation: Array<{ section: string; items: Array<{ id: DashboardTab; label: string; icon: typeof ListTodo }> }> = [
+const navigation: Array<{ sectionKey: 'navigation.workspace' | 'navigation.settings'; items: Array<{ id: DashboardTab; labelKey: 'navigation.tasks' | 'navigation.allTasks' | 'navigation.notes' | 'navigation.statuses'; icon: typeof ListTodo }> }> = [
   {
-    section: 'Workspace',
+    sectionKey: 'navigation.workspace',
     items: [
-      { id: 'tasks', label: 'Tasks', icon: ListTodo },
-      { id: 'all_tasks', label: 'All Tasks', icon: FolderKanban },
-      { id: 'notes', label: 'Notes', icon: FileText },
+      { id: 'tasks', labelKey: 'navigation.tasks', icon: ListTodo },
+      { id: 'all_tasks', labelKey: 'navigation.allTasks', icon: FolderKanban },
+      { id: 'notes', labelKey: 'navigation.notes', icon: FileText },
     ],
   },
   {
-    section: 'Settings',
-    items: [{ id: 'statuses', label: 'Manage Statuses', icon: Settings }],
+    sectionKey: 'navigation.settings',
+    items: [{ id: 'statuses', labelKey: 'navigation.statuses', icon: Settings }],
   },
 ];
 
@@ -122,6 +165,7 @@ export function Sidebar({
   onClose: () => void;
   counts: { tasks: number; notes: number };
 }) {
+  const { t } = useLocale();
   const selectTab = (tab: DashboardTab) => {
     onChange(tab);
     onClose();
@@ -132,21 +176,21 @@ export function Sidebar({
       <button
         className={`${styles.sidebarScrim} ${open ? styles.sidebarScrimVisible : ''}`}
         onClick={onClose}
-        aria-label="Close navigation"
+        aria-label={t('navbar.closeNavigation')}
         tabIndex={open ? 0 : -1}
       />
-      <aside className={`${styles.sidebar} ${open ? styles.sidebarOpen : ''}`} aria-label="Main navigation">
+      <aside className={`${styles.sidebar} ${open ? styles.sidebarOpen : ''}`} aria-label={t('navigation.main')}>
         <div className={styles.sidebarMobileHeader}>
           <Brand compact />
-          <button className={styles.closeBtn} onClick={onClose} aria-label="Close navigation">
+          <button className={styles.closeBtn} onClick={onClose} aria-label={t('navbar.closeNavigation')}>
             <X size={20} />
           </button>
         </div>
 
         <nav className={styles.sidebarNav}>
           {navigation.map((group) => (
-            <div className={styles.navGroup} key={group.section}>
-              <p className={styles.navLabel}>{group.section}</p>
+            <div className={styles.navGroup} key={group.sectionKey}>
+              <p className={styles.navLabel}>{t(group.sectionKey)}</p>
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const count = item.id === 'tasks' || item.id === 'all_tasks'
@@ -164,7 +208,7 @@ export function Sidebar({
                     aria-current={activeTab === item.id ? 'page' : undefined}
                   >
                     <Icon size={19} strokeWidth={1.9} />
-                    <span>{item.label}</span>
+                    <span>{t(item.labelKey)}</span>
                     {count !== null && <span className={styles.navCount}>{count}</span>}
                   </button>
                 );
@@ -176,8 +220,8 @@ export function Sidebar({
         <div className={styles.sidebarTip}>
           <span className={styles.tipIcon}><Sparkles size={17} /></span>
           <div>
-            <strong>Plan with clarity</strong>
-            <p>Keep tasks, notes and workflows in one focused space.</p>
+            <strong>{t('sidebar.tipTitle')}</strong>
+            <p>{t('sidebar.tipText')}</p>
           </div>
         </div>
       </aside>
@@ -209,8 +253,9 @@ export function PageHeader({
 }
 
 export function StatusBadge({ status }: { status: Pick<DashboardStatus, 'name' | 'level'> | null }) {
+  const { t } = useLocale();
   if (!status) {
-    return <span className={`${styles.statusBadge} ${styles.statusUnassigned}`}><Circle size={8} fill="currentColor" /> No status</span>;
+    return <span className={`${styles.statusBadge} ${styles.statusUnassigned}`}><Circle size={8} fill="currentColor" /> {t('common.noStatus')}</span>;
   }
 
   return (
@@ -224,22 +269,25 @@ export function StatusBadge({ status }: { status: Pick<DashboardStatus, 'name' |
 export function ActionMenu({
   onEdit,
   onDelete,
-  editLabel = 'Edit',
-  deleteLabel = 'Delete',
+  editLabel,
+  deleteLabel,
 }: {
   onEdit: () => void;
   onDelete: () => void;
   editLabel?: string;
   deleteLabel?: string;
 }) {
+  const { t } = useLocale();
+  const resolvedEditLabel = editLabel || t('common.edit');
+  const resolvedDeleteLabel = deleteLabel || t('common.delete');
   return (
     <details className={styles.actionMenu}>
-      <summary aria-label="Open actions" title="More actions">
+      <summary aria-label={t('common.moreActions')} title={t('common.moreActions')}>
         <MoreHorizontal size={19} />
       </summary>
       <div className={styles.actionMenuPopover}>
-        <button type="button" onClick={onEdit}><Pencil size={15} /> {editLabel}</button>
-        <button type="button" className={styles.menuDanger} onClick={onDelete}><Trash2 size={15} /> {deleteLabel}</button>
+        <button type="button" onClick={onEdit}><Pencil size={15} /> {resolvedEditLabel}</button>
+        <button type="button" className={styles.menuDanger} onClick={onDelete}><Trash2 size={15} /> {resolvedDeleteLabel}</button>
       </div>
     </details>
   );
@@ -256,6 +304,7 @@ export function TaskCard({
   onDelete: () => void;
   deadlineClass?: string;
 }) {
+  const { locale, t } = useLocale();
   const completed = task.status_level === 'low';
   const status = task.status_name && task.status_level
     ? { name: task.status_name, level: task.status_level }
@@ -263,7 +312,7 @@ export function TaskCard({
 
   return (
     <article className={`${styles.taskCard} ${completed ? styles.taskCardCompleted : ''}`}>
-      <span className={styles.taskCheck} aria-label={completed ? 'Completed task' : 'Open task'}>
+      <span className={styles.taskCheck} aria-label={completed ? t('tasks.completedLabel') : t('tasks.openLabel')}>
         {completed ? <CheckCircle2 size={21} /> : <Circle size={21} />}
       </span>
       <div className={styles.taskBody}>
@@ -272,7 +321,7 @@ export function TaskCard({
             <h3 className={styles.taskTitle}>{task.title}</h3>
             {task.description && <p className={styles.taskDesc}>{task.description}</p>}
           </div>
-          <ActionMenu onEdit={onEdit} onDelete={onDelete} editLabel="Edit task" deleteLabel="Delete task" />
+          <ActionMenu onEdit={onEdit} onDelete={onDelete} editLabel={t('tasks.edit')} deleteLabel={t('tasks.delete')} />
         </div>
 
         <div className={styles.taskMeta}>
@@ -280,7 +329,7 @@ export function TaskCard({
           {task.deadline && (
             <span className={`${styles.deadlineCell} ${deadlineClass || ''}`}>
               <CalendarDays size={15} />
-              {new Date(task.deadline).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+              {formatDate(task.deadline, locale)}
             </span>
           )}
           {task.note && (
@@ -337,6 +386,7 @@ export function ModalShell({
   children: ReactNode;
   wide?: boolean;
 }) {
+  const { t } = useLocale();
   return (
     <div
       className={styles.modalOverlay}
@@ -355,7 +405,7 @@ export function ModalShell({
             <h2 id="modal-title" className={styles.modalTitle}>{title}</h2>
             {description && <p className={styles.modalDescription}>{description}</p>}
           </div>
-          <button type="button" onClick={onClose} className={styles.closeBtn} aria-label="Close dialog">
+          <button type="button" onClick={onClose} className={styles.closeBtn} aria-label={t('common.close')}>
             <X size={20} />
           </button>
         </div>

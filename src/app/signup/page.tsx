@@ -5,11 +5,14 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Lock, Mail, AlertCircle, ArrowRight } from 'lucide-react';
-import { Brand } from '../components/dashboard-ui';
+import { Brand, LanguageSwitcher } from '../components/dashboard-ui';
+import { useLocale } from '@/i18n/locale-provider';
+import { translateApiError } from '@/i18n/dictionaries';
 import styles from '../auth.module.css';
 
 export default function SignupPage() {
   const router = useRouter();
+  const { t } = useLocale();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -21,7 +24,7 @@ export default function SignupPage() {
     setError('');
 
     if (password !== confirmPassword) {
-      setError('Passwords do not match.');
+      setError(t('error.passwordMismatch'));
       return;
     }
 
@@ -37,14 +40,14 @@ export default function SignupPage() {
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Signup failed');
+        throw new Error(translateApiError(data.error, t, 'error.signupFailed'));
       }
 
       // Automatically log in and redirect
       router.push('/');
       router.refresh();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
+      setError(err instanceof Error ? err.message : t('error.generic'));
     } finally {
       setLoading(false);
     }
@@ -54,11 +57,11 @@ export default function SignupPage() {
     <div className={styles.container}>
       <div className={styles.authGlow} aria-hidden="true" />
       <div className={styles.card}>
-        <div className={styles.brandRow}><Brand /></div>
+        <div className={styles.brandRow}><Brand /><LanguageSwitcher compact /></div>
         <div className={styles.headingGroup}>
-          <span className={styles.eyebrow}>Start your workspace</span>
-          <h1 className={styles.title}>Create your account</h1>
-          <p className={styles.subtitle}>Bring your tasks, notes and workflow into one calm space.</p>
+          <span className={styles.eyebrow}>{t('auth.startWorkspace')}</span>
+          <h1 className={styles.title}>{t('auth.createAccountTitle')}</h1>
+          <p className={styles.subtitle}>{t('auth.createAccountDescription')}</p>
         </div>
 
         {error && (
@@ -71,7 +74,7 @@ export default function SignupPage() {
         <form onSubmit={handleSubmit}>
           <div className={styles.formGroup}>
             <label htmlFor="email" className={styles.label}>
-              <Mail size={16} /> Email Address
+              <Mail size={16} /> {t('auth.email')}
             </label>
             <div className={styles.inputWrapper}>
               <Mail className={styles.inputIcon} />
@@ -79,7 +82,7 @@ export default function SignupPage() {
                 id="email"
                 type="email"
                 className={styles.input}
-                placeholder="Choose a valid email"
+                placeholder={t('auth.chooseEmail')}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -90,7 +93,7 @@ export default function SignupPage() {
 
           <div className={styles.formGroup}>
             <label htmlFor="password" className={styles.label}>
-              <Lock size={16} /> Password
+              <Lock size={16} /> {t('auth.password')}
             </label>
             <div className={styles.inputWrapper}>
               <Lock className={styles.inputIcon} />
@@ -98,7 +101,7 @@ export default function SignupPage() {
                 id="password"
                 type="password"
                 className={styles.input}
-                placeholder="Minimum 6 characters"
+                placeholder={t('auth.minimumPassword')}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -109,7 +112,7 @@ export default function SignupPage() {
 
           <div className={styles.formGroup}>
             <label htmlFor="confirmPassword" className={styles.label}>
-              <Lock size={16} /> Confirm Password
+              <Lock size={16} /> {t('auth.confirmPassword')}
             </label>
             <div className={styles.inputWrapper}>
               <Lock className={styles.inputIcon} />
@@ -117,7 +120,7 @@ export default function SignupPage() {
                 id="confirmPassword"
                 type="password"
                 className={styles.input}
-                placeholder="Confirm password"
+                placeholder={t('auth.confirmPassword')}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
@@ -127,14 +130,14 @@ export default function SignupPage() {
           </div>
 
           <button type="submit" className={styles.submitBtn} disabled={loading}>
-            {loading ? 'Creating Account...' : <><span>Create Account</span><ArrowRight size={17} /></>}
+            {loading ? t('auth.creatingAccount') : <><span>{t('auth.createAccount')}</span><ArrowRight size={17} /></>}
           </button>
         </form>
 
         <p className={styles.footerText}>
-          Already have an account?
+          {t('auth.alreadyAccount')}
           <Link href="/login" className={styles.link}>
-            Sign in
+            {t('auth.signInLink')}
           </Link>
         </p>
       </div>
@@ -142,7 +145,7 @@ export default function SignupPage() {
       {loading && (
         <div className="loading-overlay">
           <div className="spinner" />
-          <div className="loading-text">Registering your account, please wait...</div>
+          <div className="loading-text">{t('auth.registering')}</div>
         </div>
       )}
     </div>

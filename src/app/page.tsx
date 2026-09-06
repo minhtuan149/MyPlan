@@ -32,6 +32,9 @@ import {
   TopNavbar,
 } from './components/dashboard-ui';
 import styles from './dashboard.module.css';
+import { formatDate } from '@/i18n/formatters';
+import { useLocale } from '@/i18n/locale-provider';
+import { translateApiError } from '@/i18n/dictionaries';
 
 interface Note {
   id: number;
@@ -43,6 +46,7 @@ interface Note {
 
 export default function Dashboard() {
   const router = useRouter();
+  const { locale, t } = useLocale();
   const [user, setUser] = useState<{ id: number; email: string } | null>(null);
   const [tasks, setTasks] = useState<DashboardTask[]>([]);
   const [statuses, setStatuses] = useState<DashboardStatus[]>([]);
@@ -113,14 +117,14 @@ export default function Dashboard() {
         await Promise.all([fetchTasks(), fetchStatuses(), fetchNotes()]);
       } catch (loadError) {
         console.error(loadError);
-        setError('Failed to load dashboard data. Please refresh and try again.');
+        setError(t('error.loadDashboard'));
       } finally {
         setLoading(false);
       }
     };
 
     initDashboard();
-  }, [router]);
+  }, [router, t]);
 
   useEffect(() => {
     if (!isNoteModalOpen) return;
@@ -185,26 +189,26 @@ export default function Dashboard() {
         body: JSON.stringify(editingNote ? { id: editingNote.id, content: currentContent } : { content: currentContent }),
       });
       const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Failed to save note.');
+      if (!response.ok || !data.success) throw new Error(translateApiError(data.error, t, 'error.saveNote'));
       await fetchNotes();
       setIsNoteModalOpen(false);
     } catch (saveError: unknown) {
-      alert(saveError instanceof Error ? saveError.message : 'Error saving note.');
+      alert(saveError instanceof Error ? saveError.message : t('error.saveNote'));
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDeleteNote = async (id: number) => {
-    if (!confirm('Are you sure you want to delete this note?')) return;
+    if (!confirm(t('notes.deleteConfirm'))) return;
     setSubmitting(true);
     try {
       const response = await fetch(`/api/notes?id=${id}`, { method: 'DELETE' });
       const data = await response.json();
-      if (!data.success) throw new Error(data.error || 'Failed to delete note.');
+      if (!data.success) throw new Error(translateApiError(data.error, t, 'error.deleteNote'));
       await fetchNotes();
     } catch (deleteError: unknown) {
-      alert(deleteError instanceof Error ? deleteError.message : 'Error deleting note.');
+      alert(deleteError instanceof Error ? deleteError.message : t('error.deleteNote'));
     } finally {
       setSubmitting(false);
     }
@@ -266,7 +270,7 @@ export default function Dashboard() {
     event.preventDefault();
     setTaskFormError('');
     if (!taskTitle.trim()) {
-      setTaskFormError('Task title is required.');
+      setTaskFormError(t('tasks.titleRequired'));
       return;
     }
 
@@ -286,26 +290,26 @@ export default function Dashboard() {
         body: JSON.stringify(editingTask ? { id: editingTask.id, ...payload } : payload),
       });
       const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Failed to save task.');
+      if (!response.ok || !data.success) throw new Error(translateApiError(data.error, t, 'error.saveTask'));
       await fetchTasks();
       setIsTaskModalOpen(false);
     } catch (taskError: unknown) {
-      setTaskFormError(taskError instanceof Error ? taskError.message : 'Error saving task.');
+      setTaskFormError(taskError instanceof Error ? taskError.message : t('error.saveTask'));
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleTaskDelete = async (id: number) => {
-    if (!confirm('Are you sure you want to delete this task?')) return;
+    if (!confirm(t('tasks.deleteConfirm'))) return;
     setSubmitting(true);
     try {
       const response = await fetch(`/api/tasks?id=${id}`, { method: 'DELETE' });
       const data = await response.json();
-      if (!data.success) throw new Error(data.error || 'Failed to delete task.');
+      if (!data.success) throw new Error(translateApiError(data.error, t, 'error.deleteTask'));
       await fetchTasks();
     } catch (deleteError: unknown) {
-      alert(deleteError instanceof Error ? deleteError.message : 'Error deleting task.');
+      alert(deleteError instanceof Error ? deleteError.message : t('error.deleteTask'));
     } finally {
       setSubmitting(false);
     }
@@ -315,7 +319,7 @@ export default function Dashboard() {
     event.preventDefault();
     setStatusFormError('');
     if (!statusName.trim()) {
-      setStatusFormError('Status name is required.');
+      setStatusFormError(t('statuses.nameRequired'));
       return;
     }
 
@@ -327,12 +331,12 @@ export default function Dashboard() {
         body: JSON.stringify({ name: statusName.trim(), level: statusLevel }),
       });
       const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Failed to create status.');
+      if (!response.ok || !data.success) throw new Error(translateApiError(data.error, t, 'error.createStatus'));
       setStatusName('');
       setStatusLevel('normal');
       await fetchStatuses();
     } catch (statusError: unknown) {
-      setStatusFormError(statusError instanceof Error ? statusError.message : 'Error creating status.');
+      setStatusFormError(statusError instanceof Error ? statusError.message : t('error.createStatus'));
     } finally {
       setSubmitting(false);
     }
@@ -351,7 +355,7 @@ export default function Dashboard() {
     setEditStatusError('');
     if (!editingStatus) return;
     if (!editStatusName.trim()) {
-      setEditStatusError('Status name is required.');
+      setEditStatusError(t('statuses.nameRequired'));
       return;
     }
 
@@ -363,26 +367,26 @@ export default function Dashboard() {
         body: JSON.stringify({ id: editingStatus.id, name: editStatusName.trim(), level: editStatusLevel }),
       });
       const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Failed to update status.');
+      if (!response.ok || !data.success) throw new Error(translateApiError(data.error, t, 'error.updateStatus'));
       await Promise.all([fetchStatuses(), fetchTasks()]);
       setIsStatusEditModalOpen(false);
     } catch (statusError: unknown) {
-      setEditStatusError(statusError instanceof Error ? statusError.message : 'Error updating status.');
+      setEditStatusError(statusError instanceof Error ? statusError.message : t('error.updateStatus'));
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleStatusDelete = async (id: number) => {
-    if (!confirm('Warning: Deleting this status will set all tasks with this status to "No Status". Continue?')) return;
+    if (!confirm(t('statuses.deleteConfirm'))) return;
     setSubmitting(true);
     try {
       const response = await fetch(`/api/statuses?id=${id}`, { method: 'DELETE' });
       const data = await response.json();
-      if (!data.success) throw new Error(data.error || 'Failed to delete status.');
+      if (!data.success) throw new Error(translateApiError(data.error, t, 'error.deleteStatus'));
       await Promise.all([fetchStatuses(), fetchTasks()]);
     } catch (deleteError: unknown) {
-      alert(deleteError instanceof Error ? deleteError.message : 'Error deleting status.');
+      alert(deleteError instanceof Error ? deleteError.message : t('error.deleteStatus'));
     } finally {
       setSubmitting(false);
     }
@@ -413,7 +417,7 @@ export default function Dashboard() {
       <div className={styles.loadingScreen}>
         <div className={styles.loadingCard} role="status">
           <div className={styles.loadingSpinner} />
-          <span>Loading your workspace…</span>
+          <span>{t('tasks.loading')}</span>
         </div>
       </div>
     );
@@ -438,40 +442,40 @@ export default function Dashboard() {
           {(activeTab === 'tasks' || activeTab === 'all_tasks') && (
             <section className={`${styles.view} animate-fade-in`}>
               <PageHeader
-                eyebrow="My workspace"
-                title={activeTab === 'tasks' ? 'Your Tasks' : 'All Tasks'}
-                description={activeTab === 'tasks' ? 'Focus on what is active and keep your day moving.' : 'Review every task, including completed work.'}
+                eyebrow={t('tasks.workspace')}
+                title={activeTab === 'tasks' ? t('tasks.yourTasks') : t('tasks.allTasks')}
+                description={activeTab === 'tasks' ? t('tasks.yourTasksDescription') : t('tasks.allTasksDescription')}
                 actions={
                   <>
                     <label className={styles.filterControl}>
                       <Filter size={16} aria-hidden="true" />
-                      <span className="sr-only">Filter by status</span>
-                      <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter tasks by status">
-                        <option value="all">All Statuses</option>
-                        <option value="unassigned">No Status</option>
+                      <span className="sr-only">{t('tasks.filterByStatus')}</span>
+                      <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label={t('tasks.filterByStatus')}>
+                        <option value="all">{t('tasks.allStatuses')}</option>
+                        <option value="unassigned">{t('tasks.noStatus')}</option>
                         {statuses
                           .filter((status) => activeTab !== 'tasks' || status.level !== 'low')
                           .map((status) => <option key={status.id} value={status.id}>{status.name}</option>)}
                       </select>
                     </label>
                     <button type="button" onClick={openAddTaskModal} className={styles.btnPrimary}>
-                      <Plus size={18} /> Add Task
+                      <Plus size={18} /> {t('tasks.add')}
                     </button>
                   </>
                 }
               />
 
-              <div className={styles.overviewStrip} aria-label="Task summary">
-                <SummaryCard label="Active" value={activeTasks.length} tone="accent" />
-                <SummaryCard label="Completed" value={completedTasks.length} />
-                <SummaryCard label="Total tasks" value={tasks.length} />
+              <div className={styles.overviewStrip} aria-label={t('tasks.summary')}>
+                <SummaryCard label={t('tasks.active')} value={activeTasks.length} tone="accent" />
+                <SummaryCard label={t('tasks.completed')} value={completedTasks.length} />
+                <SummaryCard label={t('tasks.total')} value={tasks.length} />
               </div>
 
               {filteredTasks.length > 0 ? (
                 <div className={styles.taskList}>
                   <div className={styles.listHeader}>
-                    <strong>{activeTab === 'tasks' ? 'Active work' : 'Task library'}</strong>
-                    <span>{filteredTasks.length} {filteredTasks.length === 1 ? 'task' : 'tasks'}</span>
+                    <strong>{activeTab === 'tasks' ? t('tasks.activeWork') : t('tasks.taskLibrary')}</strong>
+                    <span>{filteredTasks.length} {filteredTasks.length === 1 ? t('tasks.task') : t('tasks.tasks')}</span>
                   </div>
                   {filteredTasks.map((task) => (
                     <TaskCard
@@ -486,9 +490,9 @@ export default function Dashboard() {
               ) : (
                 <EmptyState
                   type="tasks"
-                  title={statusFilter !== 'all' ? 'No matching tasks' : activeTab === 'tasks' && tasks.length > 0 ? 'You are all caught up' : 'No tasks yet'}
-                  description={statusFilter !== 'all' ? 'Try another status filter to find what you are looking for.' : activeTab === 'tasks' && tasks.length > 0 ? 'Your active queue is clear. Completed tasks are available in All Tasks.' : 'Create your first task and start planning your day.'}
-                  action={statusFilter === 'all' ? <button type="button" onClick={openAddTaskModal} className={styles.btnPrimary}><Plus size={17} /> Create Task</button> : undefined}
+                  title={statusFilter !== 'all' ? t('tasks.noMatching') : activeTab === 'tasks' && tasks.length > 0 ? t('tasks.allCaughtUp') : t('tasks.noTasks')}
+                  description={statusFilter !== 'all' ? t('tasks.tryAnotherFilter') : activeTab === 'tasks' && tasks.length > 0 ? t('tasks.queueClear') : t('tasks.createFirst')}
+                  action={statusFilter === 'all' ? <button type="button" onClick={openAddTaskModal} className={styles.btnPrimary}><Plus size={17} /> {t('tasks.create')}</button> : undefined}
                 />
               )}
             </section>
@@ -496,14 +500,14 @@ export default function Dashboard() {
 
           {activeTab === 'statuses' && (
             <section className={`${styles.view} animate-fade-in`}>
-              <PageHeader eyebrow="Workflow settings" title="Manage Statuses" description="Shape the workflow labels used across your tasks." />
+              <PageHeader eyebrow={t('statuses.eyebrow')} title={t('statuses.title')} description={t('statuses.description')} />
 
               <div className={styles.statusManagementGrid}>
                 <div className={styles.panel}>
                   <div className={styles.panelHeader}>
                     <div>
-                      <h2>Your workflow</h2>
-                      <p>{statuses.length} custom {statuses.length === 1 ? 'status' : 'statuses'}</p>
+                       <h2>{t('statuses.yourWorkflow')}</h2>
+                       <p>{statuses.length} {statuses.length === 1 ? t('statuses.customStatus') : t('statuses.customStatuses')}</p>
                     </div>
                   </div>
                   {statuses.length > 0 ? (
@@ -512,38 +516,38 @@ export default function Dashboard() {
                         <div className={styles.statusRow} key={status.id}>
                           <div className={styles.statusIdentity}>
                             <span className={`${styles.statusDot} ${styles[`statusDot_${status.level}`]}`} />
-                            <div><strong>{status.name}</strong><span>{status.level} priority</span></div>
+                           <div><strong>{status.name}</strong><span>{t(`priority.${status.level}`)} {t('statuses.priority')}</span></div>
                           </div>
                           <StatusBadge status={status} />
-                          <ActionMenu onEdit={() => openEditStatusModal(status)} onDelete={() => handleStatusDelete(status.id)} editLabel="Edit status" deleteLabel="Delete status" />
+                           <ActionMenu onEdit={() => openEditStatusModal(status)} onDelete={() => handleStatusDelete(status.id)} editLabel={t('statuses.edit')} deleteLabel={t('statuses.delete')} />
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <EmptyState type="statuses" title="No statuses yet" description="Create a status to organize tasks into a workflow." />
+                    <EmptyState type="statuses" title={t('statuses.noStatuses')} description={t('statuses.emptyDescription')} />
                   )}
                 </div>
 
                 <aside className={styles.statusCard}>
-                  <h2 className={styles.statusFormTitle}>Add a new status</h2>
-                  <p className={styles.statusFormIntro}>Create a label and set its urgency level. Your tasks can use it immediately.</p>
+                  <h2 className={styles.statusFormTitle}>{t('statuses.addTitle')}</h2>
+                  <p className={styles.statusFormIntro}>{t('statuses.addDescription')}</p>
                   {statusFormError && <div className={styles.errorAlert}><AlertTriangle size={17} />{statusFormError}</div>}
                   <form onSubmit={handleStatusSubmit} className={styles.form}>
                     <div className={styles.formGroup}>
-                      <label htmlFor="statusName" className={styles.label}>Status name</label>
-                      <input id="statusName" type="text" placeholder="e.g. In review" value={statusName} onChange={(event) => setStatusName(event.target.value)} required />
+                      <label htmlFor="statusName" className={styles.label}>{t('statuses.name')}</label>
+                      <input id="statusName" type="text" placeholder={t('statuses.namePlaceholder')} value={statusName} onChange={(event) => setStatusName(event.target.value)} required />
                     </div>
                     <div className={styles.formGroup}>
-                      <label htmlFor="statusLevel" className={styles.label}>Priority level</label>
+                      <label htmlFor="statusLevel" className={styles.label}>{t('statuses.level')}</label>
                       <select id="statusLevel" value={statusLevel} onChange={(event) => setStatusLevel(event.target.value as DashboardStatus['level'])}>
-                        <option value="critical">Critical</option>
-                        <option value="high">High</option>
-                        <option value="normal">Normal</option>
-                        <option value="low">Low</option>
+                        <option value="critical">{t('priority.critical')}</option>
+                        <option value="high">{t('priority.high')}</option>
+                        <option value="normal">{t('priority.normal')}</option>
+                        <option value="low">{t('priority.low')}</option>
                       </select>
-                      <span className={styles.helperText}>Low-priority statuses are treated as completed in the Tasks view.</span>
+                      <span className={styles.helperText}>{t('statuses.lowHint')}</span>
                     </div>
-                    <button type="submit" className={styles.btnPrimary} disabled={submitting}><Plus size={17} /> Create Status</button>
+                    <button type="submit" className={styles.btnPrimary} disabled={submitting}><Plus size={17} /> {t('statuses.create')}</button>
                   </form>
                 </aside>
               </div>
@@ -553,17 +557,17 @@ export default function Dashboard() {
           {activeTab === 'notes' && (
             <section className={`${styles.view} animate-fade-in`}>
               <PageHeader
-                eyebrow="Knowledge space"
-                title="Your Notes"
-                description="Capture context, ideas and details beside your work."
+                eyebrow={t('notes.eyebrow')}
+                title={t('notes.title')}
+                description={t('notes.description')}
                 actions={
                   <>
                     <label className={styles.searchControl}>
                       <Search size={16} aria-hidden="true" />
-                      <span className="sr-only">Search notes</span>
-                      <input type="search" placeholder="Search notes…" value={notesSearch} onChange={(event) => setNotesSearch(event.target.value)} />
+                      <span className="sr-only">{t('notes.search')}</span>
+                      <input type="search" placeholder={t('notes.searchPlaceholder')} value={notesSearch} onChange={(event) => setNotesSearch(event.target.value)} />
                     </label>
-                    <button type="button" onClick={openAddNoteModal} className={styles.btnPrimary}><Plus size={18} /> Add Note</button>
+                    <button type="button" onClick={openAddNoteModal} className={styles.btnPrimary}><Plus size={18} /> {t('notes.add')}</button>
                   </>
                 }
               />
@@ -574,13 +578,13 @@ export default function Dashboard() {
                     <article className={styles.noteCard} key={note.id}>
                       <div className={styles.noteCardTop}>
                         <span className={styles.noteIcon}><FileText size={18} /></span>
-                        <ActionMenu onEdit={() => openEditNoteModal(note)} onDelete={() => handleDeleteNote(note.id)} editLabel="Edit note" deleteLabel="Delete note" />
-                      </div>
-                      <button type="button" className={styles.noteContentButton} onClick={() => openViewNoteModal(note)} aria-label="Open note">
-                        <div className={styles.noteContentArea} dangerouslySetInnerHTML={{ __html: note.content || 'No content yet' }} />
+                         <ActionMenu onEdit={() => openEditNoteModal(note)} onDelete={() => handleDeleteNote(note.id)} editLabel={t('notes.edit')} deleteLabel={t('notes.delete')} />
+                       </div>
+                       <button type="button" className={styles.noteContentButton} onClick={() => openViewNoteModal(note)} aria-label={t('notes.open')}>
+                         <div className={styles.noteContentArea} dangerouslySetInnerHTML={{ __html: note.content || t('common.noContent') }} />
                       </button>
                       <div className={styles.noteCardFooter}>
-                        <CalendarClock size={14} /> Updated {new Date(note.updated_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                         <CalendarClock size={14} /> {t('notes.updated')} {formatDate(note.updated_at, locale)}
                       </div>
                     </article>
                   ))}
@@ -588,9 +592,9 @@ export default function Dashboard() {
               ) : (
                 <EmptyState
                   type="notes"
-                  title={notesSearch ? 'No matching notes' : 'No notes yet'}
-                  description={notesSearch ? 'Try a different search term.' : 'Create your first note to capture an idea or important context.'}
-                  action={!notesSearch ? <button type="button" onClick={openAddNoteModal} className={styles.btnPrimary}><Plus size={17} /> Create Note</button> : undefined}
+                   title={notesSearch ? t('notes.noMatching') : t('notes.noNotes')}
+                   description={notesSearch ? t('notes.tryDifferentSearch') : t('notes.createFirst')}
+                   action={!notesSearch ? <button type="button" onClick={openAddNoteModal} className={styles.btnPrimary}><Plus size={17} /> {t('notes.create')}</button> : undefined}
                 />
               )}
             </section>
@@ -600,68 +604,68 @@ export default function Dashboard() {
 
       {isTaskModalOpen && (
         <ModalShell
-          title={editingTask ? 'Edit task' : 'Create a new task'}
-          description={editingTask ? 'Update the task details and keep your plan current.' : 'Add the details that will help you move this work forward.'}
+          title={editingTask ? t('tasks.editTitle') : t('tasks.createTitle')}
+          description={editingTask ? t('tasks.editDescription') : t('tasks.createDescription')}
           onClose={() => setIsTaskModalOpen(false)}
         >
           {taskFormError && <div className={styles.errorAlert}><AlertTriangle size={17} />{taskFormError}</div>}
           <form onSubmit={handleTaskSubmit} className={styles.form}>
             <div className={styles.formGroup}>
-              <label htmlFor="taskTitle" className={styles.label}>Task title</label>
-              <input id="taskTitle" type="text" placeholder="What needs to be done?" value={taskTitle} onChange={(event) => setTaskTitle(event.target.value)} required autoFocus />
+              <label htmlFor="taskTitle" className={styles.label}>{t('tasks.title')}</label>
+              <input id="taskTitle" type="text" placeholder={t('tasks.titlePlaceholder')} value={taskTitle} onChange={(event) => setTaskTitle(event.target.value)} required autoFocus />
             </div>
             <div className={styles.formGroup}>
-              <label htmlFor="taskDescription" className={styles.label}>Description <span className={styles.helperText}>(optional)</span></label>
-              <textarea id="taskDescription" placeholder="Add useful context or a short outcome…" value={taskDescription} onChange={(event) => setTaskDescription(event.target.value)} rows={3} />
+              <label htmlFor="taskDescription" className={styles.label}>{t('tasks.description')} <span className={styles.helperText}>{t('common.optional')}</span></label>
+              <textarea id="taskDescription" placeholder={t('tasks.descriptionPlaceholder')} value={taskDescription} onChange={(event) => setTaskDescription(event.target.value)} rows={3} />
             </div>
             <div className={styles.formGroup}>
-              <label htmlFor="taskNote" className={styles.label}>Task note <span className={styles.helperText}>(optional)</span></label>
-              <textarea id="taskNote" placeholder="Add a quick note…" value={taskNote} onChange={(event) => setTaskNote(event.target.value)} rows={2} />
+              <label htmlFor="taskNote" className={styles.label}>{t('tasks.note')} <span className={styles.helperText}>{t('common.optional')}</span></label>
+              <textarea id="taskNote" placeholder={t('tasks.notePlaceholder')} value={taskNote} onChange={(event) => setTaskNote(event.target.value)} rows={2} />
             </div>
             <div className={styles.formGrid}>
               <div className={styles.formGroup}>
-                <label htmlFor="taskStatus" className={styles.label}>Status</label>
+                <label htmlFor="taskStatus" className={styles.label}>{t('tasks.status')}</label>
                 <select id="taskStatus" value={taskStatusId} onChange={(event) => setTaskStatusId(event.target.value)}>
-                  <option value="">No Status</option>
-                  {statuses.map((status) => <option key={status.id} value={status.id}>{status.name} ({status.level})</option>)}
+                  <option value="">{t('common.noStatus')}</option>
+                  {statuses.map((status) => <option key={status.id} value={status.id}>{status.name} ({t(`priority.${status.level}`)})</option>)}
                 </select>
               </div>
               {taskStatusId !== '' && (
                 <div className={`${styles.formGroup} animate-fade-in`}>
-                  <label htmlFor="taskDeadline" className={styles.label}>Deadline <span className={styles.helperText}>(optional)</span></label>
+                  <label htmlFor="taskDeadline" className={styles.label}>{t('tasks.deadline')} <span className={styles.helperText}>{t('common.optional')}</span></label>
                   <input id="taskDeadline" type="date" value={taskDeadline} onChange={(event) => setTaskDeadline(event.target.value)} />
                 </div>
               )}
             </div>
-            <span className={styles.helperText}>Assigning a status unlocks the optional deadline.</span>
+            <span className={styles.helperText}>{t('tasks.statusDeadlineHint')}</span>
             <div className={styles.modalActions}>
-              <button type="button" onClick={() => setIsTaskModalOpen(false)} className={styles.btnSecondary}>Cancel</button>
-              <button type="submit" className={styles.btnPrimary} disabled={submitting}>{editingTask ? 'Save Changes' : 'Create Task'}</button>
+              <button type="button" onClick={() => setIsTaskModalOpen(false)} className={styles.btnSecondary}>{t('common.cancel')}</button>
+              <button type="submit" className={styles.btnPrimary} disabled={submitting}>{editingTask ? t('common.saveChanges') : t('tasks.create')}</button>
             </div>
           </form>
         </ModalShell>
       )}
 
       {isStatusEditModalOpen && editingStatus && (
-        <ModalShell title="Edit status" description="Update this workflow label without changing the tasks assigned to it." onClose={() => setIsStatusEditModalOpen(false)}>
+        <ModalShell title={t('statuses.editTitle')} description={t('statuses.editDescription')} onClose={() => setIsStatusEditModalOpen(false)}>
           {editStatusError && <div className={styles.errorAlert}><AlertTriangle size={17} />{editStatusError}</div>}
           <form onSubmit={handleStatusEditSubmit} className={styles.form}>
             <div className={styles.formGroup}>
-              <label htmlFor="editStatusName" className={styles.label}>Status name</label>
+              <label htmlFor="editStatusName" className={styles.label}>{t('statuses.name')}</label>
               <input id="editStatusName" type="text" value={editStatusName} onChange={(event) => setEditStatusName(event.target.value)} required autoFocus />
             </div>
             <div className={styles.formGroup}>
-              <label htmlFor="editStatusLevel" className={styles.label}>Priority level</label>
+              <label htmlFor="editStatusLevel" className={styles.label}>{t('statuses.level')}</label>
               <select id="editStatusLevel" value={editStatusLevel} onChange={(event) => setEditStatusLevel(event.target.value as DashboardStatus['level'])}>
-                <option value="critical">Critical</option>
-                <option value="high">High</option>
-                <option value="normal">Normal</option>
-                <option value="low">Low</option>
+                <option value="critical">{t('priority.critical')}</option>
+                <option value="high">{t('priority.high')}</option>
+                <option value="normal">{t('priority.normal')}</option>
+                <option value="low">{t('priority.low')}</option>
               </select>
             </div>
             <div className={styles.modalActions}>
-              <button type="button" onClick={() => setIsStatusEditModalOpen(false)} className={styles.btnSecondary}>Cancel</button>
-              <button type="submit" className={styles.btnPrimary} disabled={submitting}>Save Changes</button>
+              <button type="button" onClick={() => setIsStatusEditModalOpen(false)} className={styles.btnSecondary}>{t('common.cancel')}</button>
+              <button type="submit" className={styles.btnPrimary} disabled={submitting}>{t('common.saveChanges')}</button>
             </div>
           </form>
         </ModalShell>
@@ -669,32 +673,32 @@ export default function Dashboard() {
 
       {isNoteModalOpen && (
         <ModalShell
-          title={editingNote ? 'Edit note' : 'Create a note'}
-          description="Use simple formatting to keep important context easy to scan."
+          title={editingNote ? t('notes.editTitle') : t('notes.createTitle')}
+          description={t('notes.descriptionModal')}
           onClose={() => setIsNoteModalOpen(false)}
           wide
         >
           <form onSubmit={(event) => { event.preventDefault(); handleSaveNote(); }} className={styles.form}>
             <div className={styles.formGroup}>
-              <label className={styles.label}>Content</label>
-              <div className={styles.editorToolbar} role="toolbar" aria-label="Note formatting">
-                <button type="button" onClick={() => handleFormat('bold')} className={styles.toolbarBtn} aria-label="Bold" title="Bold"><Bold size={16} /></button>
-                <button type="button" onClick={() => handleFormat('italic')} className={styles.toolbarBtn} aria-label="Italic" title="Italic"><Italic size={16} /></button>
-                <button type="button" onClick={() => handleFormat('underline')} className={styles.toolbarBtn} aria-label="Underline" title="Underline"><Underline size={16} /></button>
+              <label className={styles.label}>{t('notes.content')}</label>
+              <div className={styles.editorToolbar} role="toolbar" aria-label={t('notes.formatting')}>
+                <button type="button" onClick={() => handleFormat('bold')} className={styles.toolbarBtn} aria-label={t('notes.bold')} title={t('notes.bold')}><Bold size={16} /></button>
+                <button type="button" onClick={() => handleFormat('italic')} className={styles.toolbarBtn} aria-label={t('notes.italic')} title={t('notes.italic')}><Italic size={16} /></button>
+                <button type="button" onClick={() => handleFormat('underline')} className={styles.toolbarBtn} aria-label={t('notes.underline')} title={t('notes.underline')}><Underline size={16} /></button>
                 <span className={styles.toolbarSeparator} />
-                <button type="button" onClick={() => handleFormat('insertUnorderedList')} className={styles.toolbarBtn} aria-label="Bullet list" title="Bullet list"><List size={16} /></button>
-                <button type="button" onClick={() => handleFormat('insertOrderedList')} className={styles.toolbarBtn} aria-label="Numbered list" title="Numbered list"><ListOrdered size={16} /></button>
+                <button type="button" onClick={() => handleFormat('insertUnorderedList')} className={styles.toolbarBtn} aria-label={t('notes.bulletList')} title={t('notes.bulletList')}><List size={16} /></button>
+                <button type="button" onClick={() => handleFormat('insertOrderedList')} className={styles.toolbarBtn} aria-label={t('notes.numberedList')} title={t('notes.numberedList')}><ListOrdered size={16} /></button>
                 <span className={styles.toolbarSeparator} />
-                <button type="button" onClick={() => handleFormat('formatBlock', '<blockquote>')} className={styles.toolbarBtn} aria-label="Quote" title="Quote"><Quote size={16} /></button>
-                <select onChange={(event) => handleFormat('formatBlock', event.target.value)} className={styles.toolbarSelect} defaultValue="<p>" aria-label="Text style">
-                  <option value="<p>">Normal text</option>
-                  <option value="<h1>">Heading 1</option>
-                  <option value="<h2>">Heading 2</option>
+                <button type="button" onClick={() => handleFormat('formatBlock', '<blockquote>')} className={styles.toolbarBtn} aria-label={t('notes.quote')} title={t('notes.quote')}><Quote size={16} /></button>
+                <select onChange={(event) => handleFormat('formatBlock', event.target.value)} className={styles.toolbarSelect} defaultValue="<p>" aria-label={t('notes.textStyle')}>
+                  <option value="<p>">{t('notes.normalText')}</option>
+                  <option value="<h1>">{t('notes.heading1')}</option>
+                  <option value="<h2>">{t('notes.heading2')}</option>
                 </select>
                 <span className={styles.toolbarSeparator} />
-                <label className={styles.toolbarColorGroup} title="Text color">
+                <label className={styles.toolbarColorGroup} title={t('notes.textColor')}>
                   <Palette size={16} />
-                  <input type="color" onChange={(event) => handleFormat('foreColor', event.target.value)} className={styles.toolbarColorInput} aria-label="Text color" />
+                  <input type="color" onChange={(event) => handleFormat('foreColor', event.target.value)} className={styles.toolbarColorInput} aria-label={t('notes.textColor')} />
                 </label>
               </div>
               <div
@@ -702,25 +706,25 @@ export default function Dashboard() {
                 contentEditable
                 className={styles.editorArea}
                 onInput={(event) => setNoteContent(event.currentTarget.innerHTML)}
-                data-placeholder="Start writing your note…"
+                data-placeholder={t('notes.startWriting')}
                 role="textbox"
                 aria-multiline="true"
               />
             </div>
             <div className={styles.modalActions}>
-              <button type="button" onClick={() => setIsNoteModalOpen(false)} className={styles.btnSecondary}>Cancel</button>
-              <button type="submit" className={styles.btnPrimary} disabled={submitting}>{editingNote ? 'Save Changes' : 'Create Note'}</button>
+              <button type="button" onClick={() => setIsNoteModalOpen(false)} className={styles.btnSecondary}>{t('common.cancel')}</button>
+              <button type="submit" className={styles.btnPrimary} disabled={submitting}>{editingNote ? t('common.saveChanges') : t('notes.create')}</button>
             </div>
           </form>
         </ModalShell>
       )}
 
       {isNoteViewModalOpen && viewingNote && (
-        <ModalShell title="Note" description={`Updated ${new Date(viewingNote.updated_at).toLocaleDateString()}`} onClose={() => setIsNoteViewModalOpen(false)} wide>
-          <div className={styles.noteViewer} dangerouslySetInnerHTML={{ __html: viewingNote.content || 'No content' }} />
+        <ModalShell title={t('notes.note')} description={`${t('notes.updated')} ${formatDate(viewingNote.updated_at, locale)}`} onClose={() => setIsNoteViewModalOpen(false)} wide>
+          <div className={styles.noteViewer} dangerouslySetInnerHTML={{ __html: viewingNote.content || t('common.noContent') }} />
           <div className={styles.modalActions}>
-            <button type="button" onClick={() => setIsNoteViewModalOpen(false)} className={styles.btnSecondary}>Close</button>
-            <button type="button" onClick={() => { setIsNoteViewModalOpen(false); openEditNoteModal(viewingNote); }} className={styles.btnPrimary}>Edit Note</button>
+            <button type="button" onClick={() => setIsNoteViewModalOpen(false)} className={styles.btnSecondary}>{t('common.close')}</button>
+            <button type="button" onClick={() => { setIsNoteViewModalOpen(false); openEditNoteModal(viewingNote); }} className={styles.btnPrimary}>{t('notes.editNote')}</button>
           </div>
         </ModalShell>
       )}
@@ -728,7 +732,7 @@ export default function Dashboard() {
       {submitting && (
         <div className="loading-overlay" role="status" aria-live="polite">
           <div className="spinner" />
-          <div className="loading-text">Saving your changes…</div>
+          <div className="loading-text">{t('tasks.saving')}</div>
         </div>
       )}
     </div>

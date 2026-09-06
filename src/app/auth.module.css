@@ -48,7 +48,8 @@
 
 .brandRow {
   display: flex;
-  justify-content: center;
+  justify-content: space-between;
+  align-items: center;
   padding-bottom: 26px;
   margin-bottom: 27px;
   border-bottom: 1px solid var(--border-color);
