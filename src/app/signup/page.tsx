@@ -4,7 +4,8 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Lock, Mail, AlertCircle } from 'lucide-react';
+import { Lock, Mail, AlertCircle, ArrowRight } from 'lucide-react';
+import { Brand } from '../components/dashboard-ui';
 import styles from '../auth.module.css';
 
 export default function SignupPage() {
@@ -42,8 +43,8 @@ export default function SignupPage() {
       // Automatically log in and redirect
       router.push('/');
       router.refresh();
-    } catch (err: any) {
-      setError(err.message || 'Something went wrong. Please try again.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -51,11 +52,14 @@ export default function SignupPage() {
 
   return (
     <div className={styles.container}>
-      <div className={`${styles.card} glass-panel`}>
-        <h1 className={styles.title}>
-          <span className="text-gradient">Create Account</span>
-        </h1>
-        <p className={styles.subtitle}>Get started with MyPlan today</p>
+      <div className={styles.authGlow} aria-hidden="true" />
+      <div className={styles.card}>
+        <div className={styles.brandRow}><Brand /></div>
+        <div className={styles.headingGroup}>
+          <span className={styles.eyebrow}>Start your workspace</span>
+          <h1 className={styles.title}>Create your account</h1>
+          <p className={styles.subtitle}>Bring your tasks, notes and workflow into one calm space.</p>
+        </div>
 
         {error && (
           <div className={styles.errorAlert}>
@@ -123,7 +127,7 @@ export default function SignupPage() {
           </div>
 
           <button type="submit" className={styles.submitBtn} disabled={loading}>
-            {loading ? 'Creating Account...' : 'Sign Up'}
+            {loading ? 'Creating Account...' : <><span>Create Account</span><ArrowRight size={17} /></>}
           </button>
         </form>
 

@@ -16,9 +16,9 @@ export async function GET(request: Request) {
     );
 
     return NextResponse.json({ success: true, statuses: result.rows });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error fetching statuses:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Internal Server Error' }, { status: 500 });
   }
 }
 
@@ -50,9 +50,9 @@ export async function POST(request: Request) {
     );
 
     return NextResponse.json({ success: true, status: result.rows[0] });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error creating status:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Internal Server Error' }, { status: 500 });
   }
 }
 
@@ -91,9 +91,9 @@ export async function PUT(request: Request) {
     }
 
     return NextResponse.json({ success: true, status: result.rows[0] });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error updating status:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Internal Server Error' }, { status: 500 });
   }
 }
 
@@ -129,8 +129,8 @@ export async function DELETE(request: Request) {
       message: 'Status deleted successfully',
       deletedStatus: result.rows[0],
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error deleting status:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Internal Server Error' }, { status: 500 });
   }
 }

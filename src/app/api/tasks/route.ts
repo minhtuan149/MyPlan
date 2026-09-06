@@ -21,9 +21,9 @@ export async function GET(request: Request) {
     );
 
     return NextResponse.json({ success: true, tasks: result.rows });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error fetching tasks:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Internal Server Error' }, { status: 500 });
   }
 }
 
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     }
 
     // Verify status belongs to the user if provided
-    let statusIdVal = status_id ? parseInt(status_id) : null;
+    const statusIdVal = status_id ? parseInt(status_id) : null;
     if (statusIdVal) {
       const statusCheck = await query(
         'SELECT id FROM statuses WHERE id = $1 AND user_id = $2',
@@ -72,9 +72,9 @@ export async function POST(request: Request) {
     );
 
     return NextResponse.json({ success: true, task: result.rows[0] });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error creating task:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Internal Server Error' }, { status: 500 });
   }
 }
 
@@ -108,7 +108,7 @@ export async function PUT(request: Request) {
     }
 
     // Verify status ownership if provided
-    let statusIdVal = status_id !== undefined ? (status_id ? parseInt(status_id) : null) : undefined;
+    const statusIdVal = status_id !== undefined ? (status_id ? parseInt(status_id) : null) : undefined;
     if (statusIdVal) {
       const statusCheck = await query(
         'SELECT id FROM statuses WHERE id = $1 AND user_id = $2',
@@ -127,7 +127,7 @@ export async function PUT(request: Request) {
 
     // Build dynamic update query
     const updates: string[] = [];
-    const params: any[] = [id, user.userId];
+    const params: unknown[] = [id, user.userId];
     let paramIndex = 3;
 
     if (title !== undefined) {
@@ -165,9 +165,9 @@ export async function PUT(request: Request) {
     const result = await query(queryStr, params);
 
     return NextResponse.json({ success: true, task: result.rows[0] });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error updating task:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Internal Server Error' }, { status: 500 });
   }
 }
 
@@ -203,8 +203,8 @@ export async function DELETE(request: Request) {
       message: 'Task deleted successfully',
       deletedTask: result.rows[0],
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error deleting task:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Internal Server Error' }, { status: 500 });
   }
 }

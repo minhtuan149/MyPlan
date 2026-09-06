@@ -23,7 +23,7 @@ export async function GET(request: Request) {
       });
       return response;
     }
-  } catch (err: any) {
+  } catch {
     return NextResponse.json({ success: false, error: 'Database connection error' }, { status: 500 });
   }
 

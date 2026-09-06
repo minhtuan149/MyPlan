@@ -31,8 +31,11 @@ export async function verifyJWT(token: string): Promise<{ userId: number; email:
   }
 }
 
-export async function getUserFromSession(request: any): Promise<{ userId: number; email: string } | null> {
-  const token = request.cookies.get('session')?.value;
+export async function getUserFromSession(request: Request): Promise<{ userId: number; email: string } | null> {
+  const requestWithCookies = request as Request & {
+    cookies: { get(name: string): { value?: string } | undefined };
+  };
+  const token = requestWithCookies.cookies.get('session')?.value;
   if (!token) return null;
   return await verifyJWT(token);
 }

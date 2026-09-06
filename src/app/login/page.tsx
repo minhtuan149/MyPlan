@@ -4,7 +4,8 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Lock, Mail, AlertCircle } from 'lucide-react';
+import { Lock, Mail, AlertCircle, ArrowRight } from 'lucide-react';
+import { Brand } from '../components/dashboard-ui';
 import styles from '../auth.module.css';
 
 export default function LoginPage() {
@@ -35,8 +36,8 @@ export default function LoginPage() {
       // Successful login
       router.push('/');
       router.refresh();
-    } catch (err: any) {
-      setError(err.message || 'Something went wrong. Please try again.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -44,11 +45,14 @@ export default function LoginPage() {
 
   return (
     <div className={styles.container}>
-      <div className={`${styles.card} glass-panel`}>
-        <h1 className={styles.title}>
-          <span className="text-gradient">MyPlan</span>
-        </h1>
-        <p className={styles.subtitle}>Sign in to manage your tasks</p>
+      <div className={styles.authGlow} aria-hidden="true" />
+      <div className={styles.card}>
+        <div className={styles.brandRow}><Brand /></div>
+        <div className={styles.headingGroup}>
+          <span className={styles.eyebrow}>Personal productivity</span>
+          <h1 className={styles.title}>Welcome back</h1>
+          <p className={styles.subtitle}>Sign in to continue planning with clarity.</p>
+        </div>
 
         {error && (
           <div className={styles.errorAlert}>
@@ -97,7 +101,7 @@ export default function LoginPage() {
           </div>
 
           <button type="submit" className={styles.submitBtn} disabled={loading}>
-            {loading ? 'Signing in...' : 'Sign In'}
+            {loading ? 'Signing in...' : <><span>Sign In</span><ArrowRight size={17} /></>}
           </button>
         </form>
 
