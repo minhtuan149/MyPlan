@@ -1,5 +1,15 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Database setup
+
+Set `POSTGRES_URL` (or `DATABASE_URL`) in a root `.env` file or in the deployment environment. The database role must be able to create tables in the application's schema. Set `JWT_SECRET` to a private, random value for deployed environments.
+
+The first database query automatically creates any missing `users`, `statuses`, `tasks`, and `notes` tables. Existing tables and records are preserved. Concurrent requests wait for initialization to finish; a failed initialization is rolled back and can be retried by the next request.
+
+`GET /api/db/init` uses the same initialization and can be called repeatedly without resetting data. It is optional; signing up or logging in no longer requires calling this endpoint first. This only creates missing tables; changes to existing table definitions need a separate migration.
+
+Run `npm test` for the database initialization regression tests (no database connection required).
+
 ## Getting Started
 
 First, run the development server:

@@ -2,20 +2,6 @@ import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { getUserFromSession } from '@/lib/auth';
 
-// Helper to ensure notes table exists
-async function ensureNotesTable() {
-  await query(`
-    CREATE TABLE IF NOT EXISTS notes (
-      id SERIAL PRIMARY KEY,
-      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      title VARCHAR(255) NOT NULL,
-      content TEXT NOT NULL,
-      created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-    );
-  `);
-}
-
 // GET: Fetch all notes for the authenticated user
 export async function GET(request: Request) {
   try {
@@ -23,8 +9,6 @@ export async function GET(request: Request) {
     if (!user) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
-
-    await ensureNotesTable();
 
     const result = await query(
       `SELECT id, title, content, created_at, updated_at
@@ -50,8 +34,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
-    await ensureNotesTable();
-
     const { content } = await request.json();
 
     const result = await query(
@@ -76,8 +58,6 @@ export async function PUT(request: Request) {
     if (!user) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
-
-    await ensureNotesTable();
 
     const { id, content } = await request.json();
     if (!id) {
@@ -116,8 +96,6 @@ export async function DELETE(request: Request) {
     if (!user) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
-
-    await ensureNotesTable();
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
